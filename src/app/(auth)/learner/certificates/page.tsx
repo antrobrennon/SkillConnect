@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -18,16 +19,19 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion"
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
 
 export default function CertificatesPage() {
   const { user, loading: authLoading } = useAuth();
   const [certificates, setCertificates] = useState<OutsideCertificate[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedPathway, setSelectedPathway] = useState('All');
 
   useEffect(() => {
     if (user?.uid) {
@@ -43,17 +47,17 @@ export default function CertificatesPage() {
     }
   }, [user, authLoading]);
 
-  const groupedCertificates = useMemo(() => {
-    const grouped: { [key: string]: OutsideCertificate[] } = {};
-    certificates.forEach(cert => {
-      const pathway = cert.pathway || 'Other Certificates';
-      if (!grouped[pathway]) {
-        grouped[pathway] = [];
-      }
-      grouped[pathway].push(cert);
-    });
-    return grouped;
+  const pathways = useMemo(() => {
+    const pathwaySet = new Set(certificates.map(cert => cert.pathway).filter(Boolean) as string[]);
+    return ['All', ...Array.from(pathwaySet)];
   }, [certificates]);
+
+  const filteredCertificates = useMemo(() => {
+    if (selectedPathway === 'All') {
+      return certificates;
+    }
+    return certificates.filter(cert => cert.pathway === selectedPathway);
+  }, [certificates, selectedPathway]);
 
   const formatDateSafe = (date: any) => {
     try {
@@ -78,11 +82,25 @@ export default function CertificatesPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold font-headline">My Certificates</h1>
-        <p className="text-muted-foreground">
-          A collection of your verified skills and achievements.
-        </p>
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold font-headline">My Certificates</h1>
+          <p className="text-muted-foreground">
+            A collection of your verified skills and achievements.
+          </p>
+        </div>
+         {pathways.length > 1 && (
+            <Select onValueChange={setSelectedPathway} defaultValue="All">
+              <SelectTrigger className="w-[180px]">
+                <SelectValue placeholder="Filter by pathway" />
+              </SelectTrigger>
+              <SelectContent>
+                {pathways.map(pathway => (
+                  <SelectItem key={pathway} value={pathway}>{pathway === 'All' ? 'All Pathways' : pathway}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
       </div>
 
       {loading ? (
@@ -106,108 +124,97 @@ export default function CertificatesPage() {
             </Card>
           ))}
         </div>
-      ) : certificates.length > 0 ? (
-        <Accordion type="multiple" defaultValue={Object.keys(groupedCertificates)} className="w-full space-y-4">
-           {Object.entries(groupedCertificates).map(([pathway, certs]) => (
-            <AccordionItem key={pathway} value={pathway} className="border-none">
-                 <AccordionTrigger className="text-xl font-semibold font-headline text-foreground hover:no-underline -mb-2">
-                    {pathway}
-                  </AccordionTrigger>
-                  <AccordionContent className="pt-4">
-                     <div className="space-y-4">
-                      {certs.map((cert) => (
-                        <Dialog key={cert.id}>
-                          <Card className="hover:shadow-lg transition-shadow duration-300">
-                            <div className="p-6">
-                                <div className="flex justify-between items-start gap-4">
-                                    <div className="flex-1">
-                                        <CardTitle className="font-headline text-xl leading-tight">{cert.course_title}</CardTitle>
-                                        <CardDescription className="line-clamp-1">{cert.organisation}</CardDescription>
-                                    </div>
-                                    {cert.level !== undefined && (
-                                        <Badge className={`border-transparent ${getLevelColor(cert.level)}`}>NSQF Level {cert.level}</Badge>
-                                    )}
-                                </div>
-                                <div className="mt-4 space-y-2 text-sm text-muted-foreground">
-                                     <div className="flex items-center gap-2">
-                                        <Building className="h-4 w-4 flex-shrink-0" />
-                                        <span>{cert.organisation}</span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <Calendar className="h-4 w-4 flex-shrink-0" />
-                                        <span>Issued: {formatDateSafe(cert.issue_date)}</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="bg-muted/50 px-6 py-3 border-t">
-                                <DialogTrigger asChild>
-                                     <button className="flex items-center justify-between w-full text-sm font-medium text-primary hover:underline">
-                                        <span>View Details</span>
-                                        <ExternalLink className="h-4 w-4" />
-                                    </button>
-                                </DialogTrigger>
-                            </div>
-                          </Card>
-                           <DialogContent className="sm:max-w-[425px]">
-                            <DialogHeader>
-                              <DialogTitle className="font-headline">{cert.course_title}</DialogTitle>
-                              <DialogDescription>
-                                Issued by {cert.organisation}.
-                              </DialogDescription>
-                            </DialogHeader>
-                            <div className="grid gap-4 py-4">
-                              <div className="grid grid-cols-2 items-center gap-4">
-                                 <div className="flex items-center gap-2 text-sm font-semibold">
-                                   <User className="h-4 w-4"/>
-                                   <span>Recipient</span>
-                                 </div>
-                                 <p className="text-sm text-muted-foreground text-right">{cert.full_name}</p>
-                              </div>
-                               <div className="grid grid-cols-2 items-center gap-4">
-                                 <div className="flex items-center gap-2 text-sm font-semibold">
-                                   <GraduationCap className="h-4 w-4"/>
-                                   <span>Course</span>
-                                 </div>
-                                 <p className="text-sm text-muted-foreground text-right">{cert.course_title}</p>
-                              </div>
-                               <div className="grid grid-cols-2 items-center gap-4">
-                                 <div className="flex items-center gap-2 text-sm font-semibold">
-                                   <Building className="h-4 w-4"/>
-                                   <span>Organisation</span>
-                                 </div>
-                                 <p className="text-sm text-muted-foreground text-right">{cert.organisation}</p>
-                              </div>
-                               <div className="grid grid-cols-2 items-center gap-4">
-                                 <div className="flex items-center gap-2 text-sm font-semibold">
-                                   <Calendar className="h-4 w-4"/>
-                                   <span>Issue Date</span>
-                                 </div>
-                                 <p className="text-sm text-muted-foreground text-right">{formatDateSafe(cert.issue_date)}</p>
-                              </div>
-                              {cert.level !== undefined && (
-                                 <div className="grid grid-cols-2 items-center gap-4">
-                                     <div className="flex items-center gap-2 text-sm font-semibold">
-                                       <span>NSQF Level</span>
-                                     </div>
-                                     <p className="text-sm text-right text-muted-foreground">{cert.level}</p>
-                                  </div>
-                              )}
-                               <div className="grid grid-cols-2 items-center gap-4">
-                                 <div className="flex items-center gap-2 text-sm font-semibold">
-                                   <Hash className="h-4 w-4"/>
-                                   <span>Certificate ID</span>
-                                 </div>
-                                  <p className="text-sm text-muted-foreground text-right break-all">{cert.certificate_id}</p>
-                              </div>
-                            </div>
-                          </DialogContent>
-                        </Dialog>
-                      ))}
+      ) : filteredCertificates.length > 0 ? (
+        <div className="space-y-4">
+          {filteredCertificates.map((cert) => (
+            <Dialog key={cert.id}>
+              <Card className="hover:shadow-lg transition-shadow duration-300">
+                <div className="p-6">
+                    <div className="flex justify-between items-start gap-4">
+                        <div className="flex-1">
+                            <CardTitle className="font-headline text-xl leading-tight">{cert.course_title}</CardTitle>
+                            <CardDescription className="line-clamp-1">{cert.organisation}</CardDescription>
+                        </div>
+                        {cert.level !== undefined && (
+                            <Badge className={`border-transparent ${getLevelColor(cert.level)}`}>NSQF Level {cert.level}</Badge>
+                        )}
                     </div>
-                </AccordionContent>
-            </AccordionItem>
+                    <div className="mt-4 space-y-2 text-sm text-muted-foreground">
+                         <div className="flex items-center gap-2">
+                            <Building className="h-4 w-4 flex-shrink-0" />
+                            <span>{cert.organisation}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Calendar className="h-4 w-4 flex-shrink-0" />
+                            <span>Issued: {formatDateSafe(cert.issue_date)}</span>
+                        </div>
+                    </div>
+                </div>
+                <div className="bg-muted/50 px-6 py-3 border-t">
+                    <DialogTrigger asChild>
+                         <button className="flex items-center justify-between w-full text-sm font-medium text-primary hover:underline">
+                            <span>View Details</span>
+                            <ExternalLink className="h-4 w-4" />
+                        </button>
+                    </DialogTrigger>
+                </div>
+              </Card>
+               <DialogContent className="sm:max-w-[425px]">
+                <DialogHeader>
+                  <DialogTitle className="font-headline">{cert.course_title}</DialogTitle>
+                  <DialogDescription>
+                    Issued by {cert.organisation}.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                  <div className="grid grid-cols-2 items-center gap-4">
+                     <div className="flex items-center gap-2 text-sm font-semibold">
+                       <User className="h-4 w-4"/>
+                       <span>Recipient</span>
+                     </div>
+                     <p className="text-sm text-muted-foreground text-right">{cert.full_name}</p>
+                  </div>
+                   <div className="grid grid-cols-2 items-center gap-4">
+                     <div className="flex items-center gap-2 text-sm font-semibold">
+                       <GraduationCap className="h-4 w-4"/>
+                       <span>Course</span>
+                     </div>
+                     <p className="text-sm text-muted-foreground text-right">{cert.course_title}</p>
+                  </div>
+                   <div className="grid grid-cols-2 items-center gap-4">
+                     <div className="flex items-center gap-2 text-sm font-semibold">
+                       <Building className="h-4 w-4"/>
+                       <span>Organisation</span>
+                     </div>
+                     <p className="text-sm text-muted-foreground text-right">{cert.organisation}</p>
+                  </div>
+                   <div className="grid grid-cols-2 items-center gap-4">
+                     <div className="flex items-center gap-2 text-sm font-semibold">
+                       <Calendar className="h-4 w-4"/>
+                       <span>Issue Date</span>
+                     </div>
+                     <p className="text-sm text-muted-foreground text-right">{formatDateSafe(cert.issue_date)}</p>
+                  </div>
+                  {cert.level !== undefined && (
+                     <div className="grid grid-cols-2 items-center gap-4">
+                         <div className="flex items-center gap-2 text-sm font-semibold">
+                           <span>NSQF Level</span>
+                         </div>
+                         <p className="text-sm text-right text-muted-foreground">{cert.level}</p>
+                      </div>
+                  )}
+                   <div className="grid grid-cols-2 items-center gap-4">
+                     <div className="flex items-center gap-2 text-sm font-semibold">
+                       <Hash className="h-4 w-4"/>
+                       <span>Certificate ID</span>
+                     </div>
+                      <p className="text-sm text-muted-foreground text-right break-all">{cert.certificate_id}</p>
+                  </div>
+                </div>
+              </DialogContent>
+            </Dialog>
           ))}
-        </Accordion>
+        </div>
       ) : (
         <Card className="text-center py-12">
             <CardHeader>
@@ -222,3 +229,4 @@ export default function CertificatesPage() {
     </div>
   );
 }
+
