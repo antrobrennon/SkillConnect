@@ -32,26 +32,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } else {
       setUser(null);
     }
+    setLoading(false);
   }, []);
 
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
-      setLoading(true);
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
       setFirebaseUser(fbUser);
-      await fetchUserProfile(fbUser);
-      setLoading(false);
+      fetchUserProfile(fbUser);
     });
 
     return () => unsubscribe();
   }, [fetchUserProfile]);
 
   const refreshUserProfile = useCallback(async () => {
-    if (firebaseUser) {
-      setLoading(true);
-      await fetchUserProfile(firebaseUser);
-      setLoading(false);
-    }
+    setLoading(true);
+    await fetchUserProfile(firebaseUser);
   }, [firebaseUser, fetchUserProfile]);
 
   const value = useMemo(() => ({ user, firebaseUser, loading, refreshUserProfile }), [user, firebaseUser, loading, refreshUserProfile]);

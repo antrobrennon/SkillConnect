@@ -23,7 +23,7 @@ export interface Certificate {
 }
 
 export interface OutsideCertificate extends Certificate {
-  submitted: boolean;
+    id: string; // Document id
 }
 
 export interface Job {

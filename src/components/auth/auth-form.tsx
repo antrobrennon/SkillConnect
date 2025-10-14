@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -23,75 +23,74 @@ import { CardContent, CardFooter } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
-const loginSchema = z.object({
+const formSchema = z.object({
+  name: z.string().optional(),
   email: z.string().email({ message: 'Invalid email address.' }),
   password: z
     .string()
     .min(6, { message: 'Password must be at least 6 characters.' }),
+  role: z.enum(['learner', 'recruiter'], { required_error: 'You must select a role.' }),
 });
 
-const signupSchema = z.object({
-  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
-  email: z.string().email({ message: 'Invalid email address.' }),
-  password: z
-    .string()
-    .min(6, { message: 'Password must be at least 6 characters.' }),
-});
+type FormData = z.infer<typeof formSchema>;
 
-interface AuthFormProps {
-  role: 'learner' | 'recruiter';
-}
-
-export default function AuthForm({ role }: AuthFormProps) {
+export default function AuthForm() {
   const router = useRouter();
   const { toast } = useToast();
   const { refreshUserProfile } = useAuth();
-  const isLearner = role === 'learner';
-
+  
   const [isSignUp, setIsSignUp] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  const formSchema = isSignUp ? signupSchema : loginSchema;
-  type FormData = z.infer<typeof formSchema>;
-
   const form = useForm<FormData>({
-    resolver: zodResolver(formSchema),
-    defaultValues: isSignUp
-      ? { name: '', email: '', password: '' }
-      : { email: '', password: '' },
+    resolver: zodResolver(formSchema.refine(data => !isSignUp || !!data.name, {
+        message: "Name is required for sign up.",
+        path: ["name"],
+    })),
+    defaultValues: {
+      name: '',
+      email: '',
+      password: '',
+      role: 'learner',
+    },
   });
 
-  const handleAuthSuccess = async () => {
-    await refreshUserProfile();
-    router.replace(isLearner ? '/learner/dashboard' : '/recruiter/dashboard');
-    toast({ title: 'Success', description: `Welcome!` });
+  const handleAuthSuccess = (role: 'learner' | 'recruiter') => {
+    refreshUserProfile().then(() => {
+      const dashboardPath = role === 'learner' ? '/learner/dashboard' : '/recruiter/dashboard';
+      router.replace(dashboardPath);
+      toast({ title: 'Success', description: 'Welcome!' });
+    });
   };
 
   const onSubmit = (data: FormData) => {
     startTransition(async () => {
       try {
         if (isSignUp) {
-          const { name, email, password } = data as z.infer<typeof signupSchema>;
+          if (!data.name) {
+             toast({ variant: 'destructive', title: 'Sign Up Failed', description: 'Name is required.'});
+             return;
+          }
           const userCredential = await createUserWithEmailAndPassword(
             auth,
-            email,
-            password
+            data.email,
+            data.password
           );
-          await updateProfile(userCredential.user, { displayName: name });
+          await updateProfile(userCredential.user, { displayName: data.name });
           await createUserProfile(userCredential.user.uid, {
-            email,
-            name,
-            is_learner: isLearner,
+            email: data.email,
+            name: data.name,
+            is_learner: data.role === 'learner',
             photoURL: userCredential.user.photoURL,
-            jobSearchActive: isLearner ? true : false,
+            jobSearchActive: data.role === 'learner' ? true : undefined,
             certificate_ids: [],
           });
         } else {
-          const { email, password } = data as z.infer<typeof loginSchema>;
-          await signInWithEmailAndPassword(auth, email, password);
+          await signInWithEmailAndPassword(auth, data.email, data.password);
         }
-        await handleAuthSuccess();
+        handleAuthSuccess(data.role);
       } catch (error: any) {
         toast({
           variant: 'destructive',
@@ -102,7 +101,7 @@ export default function AuthForm({ role }: AuthFormProps) {
     });
   };
 
-  const handleGoogleSignIn = () => {
+  const handleGoogleSignIn = (role: 'learner' | 'recruiter') => {
     startTransition(async () => {
       const provider = new GoogleAuthProvider();
       try {
@@ -115,23 +114,22 @@ export default function AuthForm({ role }: AuthFormProps) {
             await createUserProfile(user.uid, {
               name: user.displayName || 'New User',
               email: user.email!,
-              is_learner: isLearner,
+              is_learner: role === 'learner',
               photoURL: user.photoURL,
-              jobSearchActive: isLearner ? true : false,
+              jobSearchActive: role === 'learner' ? true : undefined,
               certificate_ids: [],
             });
-        } else if (existingProfile.is_learner !== isLearner) {
+        } else if (existingProfile.is_learner !== (role === 'learner')) {
           toast({
             variant: 'destructive',
             title: 'Role Mismatch',
             description: `You are already registered as a ${existingProfile.is_learner ? 'Learner' : 'Recruiter'}. Please log in with the correct role.`,
           });
-          await signOut(auth); // THIS IS THE CRITICAL FIX
-          router.replace('/'); // Redirect to homepage after signing out
+           await signOut(auth);
           return;
         }
         
-        await handleAuthSuccess();
+        handleAuthSuccess(role);
 
       } catch (error: any) {
         toast({
@@ -142,11 +140,37 @@ export default function AuthForm({ role }: AuthFormProps) {
       }
     });
   };
+  
+  const selectedRole = form.watch('role');
 
   return (
     <>
       <CardContent className="space-y-4">
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <div className="space-y-2">
+              <Label>I am a...</Label>
+              <Controller
+                control={form.control}
+                name="role"
+                render={({ field }) => (
+                    <RadioGroup
+                    onValueChange={field.onChange}
+                    defaultValue={field.value}
+                    className="flex gap-4"
+                    >
+                    <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="learner" id="r-learner" />
+                        <Label htmlFor="r-learner">Learner</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="recruiter" id="r-recruiter" />
+                        <Label htmlFor="r-recruiter">Recruiter</Label>
+                    </div>
+                    </RadioGroup>
+                )}
+                />
+          </div>
+
           {isSignUp && (
             <div className="space-y-2">
               <Label htmlFor="name">Full Name</Label>
@@ -191,12 +215,14 @@ export default function AuthForm({ role }: AuthFormProps) {
               </p>
             )}
           </div>
-          <Button type="submit" className="w-full" disabled={isPending}>
+
+           <Button type="submit" className="w-full" disabled={isPending}>
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {isSignUp ? 'Create Account' : 'Sign In'}
+            {isSignUp ? 'Sign Up' : 'Sign In'}
           </Button>
         </form>
-        <div className="relative">
+
+         <div className="relative">
           <div className="absolute inset-0 flex items-center">
             <span className="w-full border-t" />
           </div>
@@ -206,35 +232,35 @@ export default function AuthForm({ role }: AuthFormProps) {
             </span>
           </div>
         </div>
+
         <Button
           variant="outline"
           className="w-full"
-          onClick={handleGoogleSignIn}
+          onClick={() => handleGoogleSignIn(selectedRole)}
           disabled={isPending}
         >
-          {isPending ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <svg role="img" viewBox="0 0 24 24" className="mr-2 h-4 w-4">
-              <path
-                fill="currentColor"
-                d="M12.48 10.92v3.28h7.84c-.24 1.84-.85 3.18-1.73 4.1-1.02 1.02-2.62 1.62-4.55 1.62-3.87 0-7-3.13-7-7s3.13-7 7-7c2.25 0 3.67.87 4.5 1.62l2.35-2.35C17.4.9 15.2.0 12.48.0 5.6.0.0 5.6.0 12.48s5.6 12.48 12.48 12.48c6.66 0 11.44-4.43 11.44-11.82 0-.77-.07-1.42-.2-2.04h-11.22z"
-              ></path>
-            </svg>
+          {isPending ? (<Loader2 className="mr-2 h-4 w-4 animate-spin" />) : (
+            <svg role="img" viewBox="0 0 24 24" className="mr-2 h-4 w-4"><path fill="currentColor" d="M12.48 10.92v3.28h7.84c-.24 1.84-.85 3.18-1.73 4.1-1.05 1.05-2.58 3.03-5.61 3.03-4.5 0-8.15-3.65-8.15-8.15s3.65-8.15 8.15-8.15c2.58 0 4.13 1.02 5.08 1.95l2.6-2.6C17.43 1.74 15.14 0 12.48 0 5.88 0 0 5.88 0 12.48s5.88 12.48 12.48 12.48c6.94 0 12.06-4.74 12.06-12.06 0-.85-.08-1.63-.21-2.4z"></path></svg>
           )}
           Google
         </Button>
+
       </CardContent>
-      <CardFooter className="flex justify-center">
-        <Button
-          variant="link"
-          onClick={() => setIsSignUp(!isSignUp)}
-          disabled={isPending}
-        >
-          {isSignUp
-            ? 'Already have an account? Sign In'
-            : "Don't have an account? Sign Up"}
-        </Button>
+      <CardFooter className="flex justify-center text-sm">
+        <p>
+          {isSignUp ? 'Already have an account?' : "Don't have an account?"}
+          <Button
+            variant="link"
+            className="pl-2"
+            onClick={() => {
+                setIsSignUp(!isSignUp);
+                form.clearErrors();
+            }}
+            disabled={isPending}
+          >
+            {isSignUp ? 'Sign In' : 'Sign Up'}
+          </Button>
+        </p>
       </CardFooter>
     </>
   );
