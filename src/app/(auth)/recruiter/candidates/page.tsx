@@ -15,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { MoreHorizontal, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 export default function CandidatesPage() {
   const { user } = useAuth();
@@ -52,16 +53,16 @@ export default function CandidatesPage() {
     });
   }
 
-  const getStatusVariant = (status: string): "default" | "secondary" | "destructive" | "outline" => {
+  const getStatusClasses = (status: string) => {
     switch (status) {
-      case 'accepted': return 'default';
-      case 'declined': return 'destructive';
-      case 'applied': return 'default'; // Changed to default for color
+      case 'accepted': return 'bg-green-100 text-green-800 border-green-200';
+      case 'declined': return 'bg-red-100 text-red-800 border-red-200';
+      case 'applied': return 'bg-blue-100 text-blue-800 border-blue-200';
       case 'viewed':
       case 'contacted':
-        return 'secondary';
+        return 'bg-secondary text-secondary-foreground border-border';
       default:
-        return 'outline';
+        return 'bg-background text-foreground border-border';
     }
   };
 
@@ -105,7 +106,7 @@ export default function CandidatesPage() {
                                 </TableCell>
                                 <TableCell>{app.job.title}</TableCell>
                                 <TableCell>
-                                    <Badge variant={getStatusVariant(app.status)} className="capitalize bg-accent text-accent-foreground">
+                                    <Badge variant="outline" className={cn("capitalize", getStatusClasses(app.status))}>
                                         {app.status}
                                     </Badge>
                                 </TableCell>

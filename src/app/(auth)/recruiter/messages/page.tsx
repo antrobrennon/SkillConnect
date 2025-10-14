@@ -21,7 +21,7 @@ export default function MessagesPage() {
             const fetchConversations = async () => {
                 setLoading(true);
                 const convos = await getConversationsForUser(user.uid);
-                setConversations(convo);
+                setConversations(convos);
                 setLoading(false);
             };
             fetchConversations();
@@ -100,4 +100,3 @@ export default function MessagesPage() {
         </div>
     );
 }
-
