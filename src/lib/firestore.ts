@@ -38,6 +38,18 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
   }
 }
 
+export async function updateJobSearchStatus(uid: string, newStatus: boolean) {
+  try {
+    const userRef = doc(db, 'users', uid);
+    await updateDoc(userRef, {
+      jobSearchActive: newStatus
+    });
+  } catch (error) {
+    console.error("Error updating job search status: ", error);
+    throw new Error('Failed to update job search status.');
+  }
+}
+
 export async function getLearnerCertificates(uid: string): Promise<OutsideCertificate[]> {
   try {
     const userProfile = await getUserProfile(uid);

@@ -1,13 +1,19 @@
 'use client';
 
+import { useTransition } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ArrowRight, Lightbulb, CheckCircle } from 'lucide-react';
+import { ArrowRight, Lightbulb, CheckCircle, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { placeholderImages } from '@/lib/placeholder-images';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+import { updateJobSearchStatus } from '@/lib/firestore';
+
 
 // Mock data, to be replaced with actual data fetching
 const suggestedJobs = [
@@ -17,9 +23,30 @@ const suggestedJobs = [
 ];
 
 export default function LearnerDashboard() {
-  const { user } = useAuth();
+  const { user, refreshUserProfile } = useAuth();
+  const { toast } = useToast();
+  const [isPending, startTransition] = useTransition();
 
   if (!user) return null;
+  
+  const handleStatusChange = (newStatus: boolean) => {
+    startTransition(async () => {
+      try {
+        await updateJobSearchStatus(user.uid, newStatus);
+        await refreshUserProfile();
+        toast({
+          title: "Status Updated",
+          description: `Your job search status is now ${newStatus ? 'Active' : 'Inactive'}.`
+        });
+      } catch (error: any) {
+        toast({
+          variant: "destructive",
+          title: "Update Failed",
+          description: error.message || "Could not update your job search status."
+        });
+      }
+    });
+  };
 
   return (
     <div className="space-y-8">
@@ -28,16 +55,32 @@ export default function LearnerDashboard() {
           <h1 className="text-3xl font-bold font-headline">Welcome back, {user.name.split(' ')[0]}!</h1>
           <p className="text-muted-foreground">Here's your career snapshot. Keep up the great work!</p>
         </div>
-        <div className="flex items-center gap-2">
-            {user.jobSearchActive ? (
-                <Badge variant="default" className="bg-accent text-accent-foreground border-accent-foreground/20">
-                    <CheckCircle className="mr-2 h-4 w-4" />
-                    Job Search: Active
+        <Card className="p-4">
+          <div className="flex items-center space-x-2">
+            <Switch
+              id="job-search-status"
+              checked={user.jobSearchActive}
+              onCheckedChange={handleStatusChange}
+              disabled={isPending}
+              aria-readonly={isPending}
+            />
+            <Label htmlFor="job-search-status" className="flex flex-col">
+              <span>Job Search</span>
+              {isPending ? (
+                 <span className="flex items-center text-xs text-muted-foreground">
+                    <Loader2 className="mr-1 h-3 w-3 animate-spin"/> Updating...
+                 </span>
+              ) : (
+                <Badge 
+                    variant={user.jobSearchActive ? 'default' : 'secondary'} 
+                    className={`mt-1 w-fit ${user.jobSearchActive ? 'bg-accent text-accent-foreground' : ''}`}
+                >
+                    {user.jobSearchActive ? 'Active' : 'Inactive'}
                 </Badge>
-            ) : (
-                <Badge variant="secondary">Job Search: Inactive</Badge>
-            )}
-        </div>
+              )}
+            </Label>
+          </div>
+        </Card>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
