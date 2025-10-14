@@ -50,6 +50,22 @@ export interface Application {
   appliedAt: Timestamp;
 }
 
+export interface Conversation {
+    id: string;
+    participants: string[]; // array of user uids
+    lastMessage: string;
+    lastMessageAt: Timestamp;
+    participantDetails: UserProfile[];
+}
+
+export interface Message {
+    id: string;
+    conversationId: string;
+    senderId: string;
+    text: string;
+    createdAt: Timestamp;
+}
+
 
 // This is a hydrated type for easier use in components
 export interface HydratedApplication extends Application {

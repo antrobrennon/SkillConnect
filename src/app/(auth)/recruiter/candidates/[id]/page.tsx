@@ -2,9 +2,10 @@
 'use client';
 
 import { useState, useEffect, useTransition } from 'react';
-import { useParams } from 'next/navigation';
-import { getApplicationDetails, getLearnerCertificates, updateApplicationStatus } from '@/lib/firestore';
+import { useParams, useRouter } from 'next/navigation';
+import { getApplicationDetails, getLearnerCertificates, updateApplicationStatus, findOrCreateConversation } from '@/lib/firestore';
 import type { HydratedApplication, OutsideCertificate, Application } from '@/lib/types';
+import { useAuth } from '@/hooks/use-auth';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -18,11 +19,14 @@ import { useToast } from '@/hooks/use-toast';
 
 export default function CandidateProfilePage() {
   const params = useParams();
+  const router = useRouter();
+  const { user: currentUser } = useAuth();
   const applicationId = params.id as string;
   const [application, setApplication] = useState<HydratedApplication | null>(null);
   const [certificates, setCertificates] = useState<OutsideCertificate[]>([]);
   const [loading, setLoading] = useState(true);
   const [isPending, startTransition] = useTransition();
+  const [isMessaging, startMessagingTransition] = useTransition();
   const { toast } = useToast();
 
   useEffect(() => {
@@ -55,6 +59,23 @@ export default function CandidateProfilePage() {
           variant: "destructive",
           title: "Update Failed",
           description: error.message || "Could not update candidate status."
+        });
+      }
+    });
+  };
+
+  const handleContact = () => {
+    if (!currentUser || !application) return;
+
+    startMessagingTransition(async () => {
+      try {
+        const conversationId = await findOrCreateConversation(currentUser.uid, application.learnerId);
+        router.push(`/recruiter/messages/${conversationId}`);
+      } catch (error: any) {
+        toast({
+          variant: "destructive",
+          title: "Failed to start conversation",
+          description: error.message || "Could not initiate messaging session.",
         });
       }
     });
@@ -129,8 +150,13 @@ export default function CandidateProfilePage() {
                             <Button variant="link" className="p-0 h-auto" asChild>
                                 <a href={`mailto:${learner.email}`} className="flex items-center gap-2"><Mail className="h-4 w-4" /> {learner.email}</a>
                             </Button>
-                            <Button variant="link" className="p-0 h-auto" asChild>
-                                <Link href="/recruiter/messages" className="flex items-center gap-2"><MessageSquare className="h-4 w-4" /> Message</Link>
+                            <Button variant="link" className="p-0 h-auto" onClick={handleContact} disabled={isMessaging}>
+                                {isMessaging ? (
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin"/>
+                                ) : (
+                                    <MessageSquare className="h-4 w-4" />
+                                )}
+                                Message
                             </Button>
                         </div>
                     </div>

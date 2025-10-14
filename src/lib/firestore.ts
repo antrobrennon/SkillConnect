@@ -1,7 +1,7 @@
 
-import { doc, setDoc, getDoc, updateDoc, collection, getDocs, query, where, Timestamp, documentId, addDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, updateDoc, collection, getDocs, query, where, Timestamp, documentId, addDoc, orderBy, onSnapshot, limit } from 'firebase/firestore';
 import { db } from './firebase';
-import type { UserProfile, OutsideCertificate, Job, Certificate, Application } from './types';
+import type { UserProfile, OutsideCertificate, Job, Certificate, Application, Conversation, Message } from './types';
 
 export async function createUserProfile(uid: string, data: Omit<UserProfile, 'uid'>) {
   try {
@@ -30,7 +30,7 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
     const docRef = doc(db, 'users', uid);
     const docSnap = await getDoc(docRef);
     if (docSnap.exists()) {
-      return docSnap.data() as UserProfile;
+      return { uid: docSnap.id, ...docSnap.data() } as UserProfile;
     }
     return null;
   } catch (error) {
@@ -226,4 +226,66 @@ export async function updateApplicationStatus(applicationId: string, status: App
         console.error("Error updating application status:", error);
         throw new Error("Failed to update application status.");
     }
+}
+
+
+export async function findOrCreateConversation(user1Id: string, user2Id: string): Promise<string> {
+    const participants = [user1Id, user2Id].sort();
+    const q = query(
+        collection(db, 'conversations'),
+        where('participants', '==', participants)
+    );
+
+    const querySnapshot = await getDocs(q);
+
+    if (!querySnapshot.empty) {
+        return querySnapshot.docs[0].id;
+    } else {
+        const newConversationRef = await addDoc(collection(db, 'conversations'), {
+            participants: participants,
+            lastMessage: '',
+            lastMessageAt: Timestamp.now(),
+        });
+        return newConversationRef.id;
+    }
+}
+
+export async function getConversationsForUser(userId: string): Promise<Conversation[]> {
+    const q = query(collection(db, 'conversations'), where('participants', 'array-contains', userId), orderBy('lastMessageAt', 'desc'));
+    const querySnapshot = await getDocs(q);
+    const conversations = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Conversation));
+
+    for (const conv of conversations) {
+        const participantIds = conv.participants.filter(p => p !== userId);
+        const userProfiles = await Promise.all(participantIds.map(id => getUserProfile(id)));
+        conv.participantDetails = userProfiles.filter(p => p !== null) as UserProfile[];
+    }
+    
+    return conversations;
+}
+
+export function getMessages(conversationId: string, callback: (messages: Message[]) => void) {
+    const q = query(collection(db, 'conversations', conversationId, 'messages'), orderBy('createdAt', 'asc'));
+    return onSnapshot(q, (querySnapshot) => {
+        const messages = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Message));
+        callback(messages);
+    });
+}
+
+export async function sendMessage(conversationId: string, senderId: string, text: string) {
+    if (!text.trim()) return;
+
+    const messagesCol = collection(db, 'conversations', conversationId, 'messages');
+    await addDoc(messagesCol, {
+        conversationId,
+        senderId,
+        text,
+        createdAt: Timestamp.now(),
+    });
+
+    const conversationRef = doc(db, 'conversations', conversationId);
+    await updateDoc(conversationRef, {
+        lastMessage: text,
+        lastMessageAt: Timestamp.now(),
+    });
 }

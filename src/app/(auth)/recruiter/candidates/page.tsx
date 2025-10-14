@@ -1,9 +1,10 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
-import { getApplicationsForRecruiter } from '@/lib/firestore';
+import { getApplicationsForRecruiter, findOrCreateConversation } from '@/lib/firestore';
 import type { HydratedApplication } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -13,11 +14,15 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { MoreHorizontal, Loader2 } from 'lucide-react';
 import Link from 'next/link';
+import { useToast } from '@/hooks/use-toast';
 
 export default function CandidatesPage() {
   const { user } = useAuth();
+  const router = useRouter();
+  const { toast } = useToast();
   const [applications, setApplications] = useState<HydratedApplication[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isMessaging, startMessagingTransition] = useTransition();
 
   useEffect(() => {
     if (user?.uid) {
@@ -30,14 +35,30 @@ export default function CandidatesPage() {
       fetchApplications();
     }
   }, [user]);
+  
+  const handleContact = (learnerId: string) => {
+    if (!user) return;
+    startMessagingTransition(async () => {
+        try {
+            const conversationId = await findOrCreateConversation(user.uid, learnerId);
+            router.push(`/recruiter/messages/${conversationId}`);
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Error starting conversation',
+                description: error.message || 'Could not create or find a conversation.',
+            });
+        }
+    });
+  }
 
   const getStatusVariant = (status: string): "default" | "secondary" | "destructive" | "outline" => {
     switch (status) {
       case 'accepted': return 'default';
       case 'declined': return 'destructive';
+      case 'applied': return 'default'; // Changed to default for color
       case 'viewed':
       case 'contacted':
-      case 'applied':
         return 'secondary';
       default:
         return 'outline';
@@ -84,7 +105,7 @@ export default function CandidatesPage() {
                                 </TableCell>
                                 <TableCell>{app.job.title}</TableCell>
                                 <TableCell>
-                                    <Badge variant={getStatusVariant(app.status)} className="capitalize">
+                                    <Badge variant={getStatusVariant(app.status)} className="capitalize bg-accent text-accent-foreground">
                                         {app.status}
                                     </Badge>
                                 </TableCell>
@@ -101,8 +122,8 @@ export default function CandidatesPage() {
                                             <DropdownMenuItem asChild>
                                                 <Link href={`/recruiter/candidates/${app.id}`}>View Profile</Link>
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem asChild>
-                                                <Link href="/recruiter/messages">Contact</Link>
+                                            <DropdownMenuItem onClick={() => handleContact(app.learnerId)} disabled={isMessaging}>
+                                                {isMessaging ? 'Starting...' : 'Contact'}
                                             </DropdownMenuItem>
                                             <DropdownMenuItem>Archive</DropdownMenuItem>
                                         </DropdownMenuContent>
