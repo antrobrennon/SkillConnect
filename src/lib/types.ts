@@ -1,3 +1,4 @@
+
 import type { Timestamp } from 'firebase/firestore';
 
 export interface UserProfile {
@@ -48,3 +49,11 @@ export interface Application {
   status: 'applied' | 'viewed' | 'contacted' | 'rejected';
   appliedAt: Timestamp;
 }
+
+
+// This is a hydrated type for easier use in components
+export interface HydratedApplication extends Application {
+    learner: UserProfile;
+    job: Job;
+}
+

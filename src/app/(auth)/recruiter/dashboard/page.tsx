@@ -1,28 +1,55 @@
+
 'use client';
 
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { ArrowRight, Briefcase, Users, PlusCircle } from 'lucide-react';
+import { ArrowRight, Briefcase, Users, PlusCircle, Loader2 } from 'lucide-react';
 import Link from 'next/link';
-import { placeholderImages } from '@/lib/placeholder-images';
+import { getJobs, getApplicationsForRecruiter } from '@/lib/firestore';
+import type { HydratedApplication } from '@/lib/types';
 
-// Mock data
-const stats = {
-  jobsPosted: 12,
-  newApplicants: 5,
-};
-
-const recentApplicants = [
-  { id: 1, name: "Alice Johnson", job: "Frontend Developer", avatarId: "user-avatar-1" },
-  { id: 2, name: "Bob Williams", job: "Cloud Engineer", avatarId: "user-avatar-2" },
-  { id: 3, name: "Charlie Brown", job: "Frontend Developer", avatarId: "user-avatar-1" },
-];
 
 export default function RecruiterDashboard() {
   const { user } = useAuth();
+  const [stats, setStats] = useState({ jobsPosted: 0, newApplicants: 0 });
+  const [recentApplicants, setRecentApplicants] = useState<HydratedApplication[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (user?.uid) {
+      const fetchData = async () => {
+        setLoading(true);
+        const [jobs, applications] = await Promise.all([
+          getJobs(),
+          getApplicationsForRecruiter(user.uid)
+        ]);
+        
+        const recruiterJobs = jobs.filter(job => job.recruiterId === user.uid);
+        
+        const sevenDaysAgo = new Date();
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+        const newApps = applications.filter(app => (app.appliedAt as any).toDate() > sevenDaysAgo);
+
+        setStats({
+          jobsPosted: recruiterJobs.length,
+          newApplicants: newApps.length,
+        });
+
+        // Sort applications by date and take the most recent 3
+        const sortedApps = applications.sort((a, b) => (b.appliedAt as any).toDate() - (a.appliedAt as any).toDate());
+        setRecentApplicants(sortedApps.slice(0, 3));
+        
+        setLoading(false);
+      };
+
+      fetchData();
+    }
+  }, [user]);
+
 
   if (!user) return null;
 
@@ -40,7 +67,7 @@ export default function RecruiterDashboard() {
             <Briefcase className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.jobsPosted}</div>
+            {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : <div className="text-2xl font-bold">{stats.jobsPosted}</div>}
             <p className="text-xs text-muted-foreground">Total active job postings</p>
           </CardContent>
         </Card>
@@ -50,7 +77,7 @@ export default function RecruiterDashboard() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">+{stats.newApplicants}</div>
+            {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : <div className="text-2xl font-bold">+{stats.newApplicants}</div>}
             <p className="text-xs text-muted-foreground">in the last 7 days</p>
           </CardContent>
         </Card>
@@ -69,26 +96,35 @@ export default function RecruiterDashboard() {
         <h2 className="text-2xl font-bold font-headline mb-4">Recent Applicants</h2>
         <Card>
           <CardContent className="p-0">
-            <div className="space-y-4">
-                {recentApplicants.map((applicant) => (
-                    <div key={applicant.id} className="flex items-center justify-between p-4 border-b last:border-none">
-                        <div className="flex items-center gap-4">
-                            <Avatar>
-                                <AvatarImage src={placeholderImages.find(p => p.id === applicant.avatarId)?.imageUrl} alt={applicant.name} />
-                                <AvatarFallback>{applicant.name.charAt(0)}</AvatarFallback>
-                            </Avatar>
-                            <div>
-                                <p className="font-semibold">{applicant.name}</p>
-                                <p className="text-sm text-muted-foreground">Applied for <span className="font-medium text-foreground">{applicant.job}</span></p>
+             {loading ? (
+                <div className="flex justify-center items-center h-48">
+                    <Loader2 className="h-8 w-8 animate-spin" />
+                </div>
+            ) : recentApplicants.length > 0 ? (
+                <div className="space-y-4">
+                    {recentApplicants.map((applicant) => (
+                        <div key={applicant.id} className="flex items-center justify-between p-4 border-b last:border-none">
+                            <div className="flex items-center gap-4">
+                                <Avatar>
+                                    <AvatarImage src={applicant.learner.photoURL ?? undefined} alt={applicant.learner.name} />
+                                    <AvatarFallback>{applicant.learner.name.charAt(0)}</AvatarFallback>
+                                </Avatar>
+                                <div>
+                                    <p className="font-semibold">{applicant.learner.name}</p>
+                                    <p className="text-sm text-muted-foreground">Applied for <span className="font-medium text-foreground">{applicant.job.title}</span></p>
+                                </div>
                             </div>
+                            <Button variant="outline" size="sm" asChild>
+                                <Link href={`/recruiter/candidates/${applicant.id}`}>View Profile</Link>
+                            </Button>
                         </div>
-                        <Button variant="outline" size="sm" asChild>
-                            <Link href={`/recruiter/candidates/${applicant.id}`}>View Profile</Link>
-                        </Button>
-                    </div>
-                ))}
-            </div>
-             <div className="p-4 text-center">
+                    ))}
+                </div>
+             ) : (
+                <div className="p-8 text-center text-muted-foreground">No recent applicants.</div>
+             )}
+
+             <div className="p-4 text-center border-t">
                 <Button variant="ghost" asChild>
                     <Link href="/recruiter/candidates">
                         View All Candidates <ArrowRight className="ml-2 h-4 w-4"/>

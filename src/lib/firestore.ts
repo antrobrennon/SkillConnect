@@ -1,3 +1,4 @@
+
 import { doc, setDoc, getDoc, updateDoc, collection, getDocs, query, where, Timestamp, documentId, addDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import type { UserProfile, OutsideCertificate, Job, Certificate, Application } from './types';
@@ -145,4 +146,74 @@ export async function hasUserApplied(learnerId: string, jobId: string): Promise<
         // Default to true to be safe and prevent duplicate applications on error
         return true; 
     }
+}
+
+export async function getApplicationsForRecruiter(recruiterId: string) {
+  try {
+    const applicationsQuery = query(collection(db, 'applications'), where('recruiterId', '==', recruiterId));
+    const appSnapshot = await getDocs(applicationsQuery);
+    const applications = appSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Application));
+
+    if (applications.length === 0) return [];
+
+    const learnerIds = [...new Set(applications.map(app => app.learnerId))];
+    const jobIds = [...new Set(applications.map(app => app.jobId))];
+
+    const learners: Record<string, UserProfile> = {};
+    const jobs: Record<string, Job> = {};
+
+    // Fetch learners in batches
+    for (let i = 0; i < learnerIds.length; i += 10) {
+      const batchIds = learnerIds.slice(i, i + 10);
+      const userQuery = query(collection(db, 'users'), where(documentId(), 'in', batchIds));
+      const userSnapshot = await getDocs(userQuery);
+      userSnapshot.forEach(doc => learners[doc.id] = { uid: doc.id, ...doc.data() } as UserProfile);
+    }
+
+    // Fetch jobs in batches
+    for (let i = 0; i < jobIds.length; i += 10) {
+      const batchIds = jobIds.slice(i, i + 10);
+      const jobQuery = query(collection(db, 'jobs'), where(documentId(), 'in', batchIds));
+      const jobSnapshot = await getDocs(jobQuery);
+      jobSnapshot.forEach(doc => jobs[doc.id] = { id: doc.id, ...doc.data() } as Job);
+    }
+
+    return applications.map(app => ({
+      ...app,
+      learner: learners[app.learnerId],
+      job: jobs[app.jobId],
+    })).filter(app => app.learner && app.job); // Filter out any apps with missing learner/job
+
+  } catch (error) {
+    console.error("Error fetching applications for recruiter:", error);
+    return [];
+  }
+}
+
+export async function getApplicationDetails(applicationId: string) {
+  try {
+    const appRef = doc(db, 'applications', applicationId);
+    const appSnap = await getDoc(appRef);
+
+    if (!appSnap.exists()) return null;
+
+    const application = { id: appSnap.id, ...appSnap.data() } as Application;
+    
+    const learner = await getUserProfile(application.learnerId);
+    
+    const jobRef = doc(db, 'jobs', application.jobId);
+    const jobSnap = await getDoc(jobRef);
+    const job = jobSnap.exists() ? { id: jobSnap.id, ...jobSnap.data() } as Job : null;
+
+    if (!learner || !job) return null;
+
+    return {
+        ...application,
+        learner,
+        job,
+    };
+  } catch (error) {
+    console.error("Error fetching application details:", error);
+    return null;
+  }
 }

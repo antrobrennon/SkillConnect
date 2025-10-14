@@ -1,75 +1,64 @@
 
 'use client';
 
+import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
+import { getApplicationDetails, getLearnerCertificates } from '@/lib/firestore';
+import type { HydratedApplication, OutsideCertificate } from '@/lib/types';
+
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { placeholderImages } from '@/lib/placeholder-images';
-import { ArrowLeft, Briefcase, Mail, Phone } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ArrowLeft, Briefcase, Mail, Phone, Loader2, GraduationCap } from 'lucide-react';
 import Link from 'next/link';
-
-// Mock data - in a real app, you would fetch this based on the ID
-const candidates = [
-  {
-    id: 1,
-    name: 'Alice Johnson',
-    job: 'Frontend Developer',
-    avatarId: 'user-avatar-1',
-    status: 'New',
-    appliedDate: '2023-10-10',
-    email: 'alice.j@example.com',
-    phone: '123-456-7890',
-    bio: 'Creative Frontend Developer with a passion for building intuitive and performant user interfaces. Proficient in React, Next.js, and modern CSS frameworks.',
-    skills: ['React', 'TypeScript', 'Next.js', 'Tailwind CSS', 'Figma'],
-  },
-  {
-    id: 2,
-    name: 'Bob Williams',
-    job: 'Cloud Engineer',
-    avatarId: 'user-avatar-2',
-    status: 'In Review',
-    appliedDate: '2023-10-09',
-    email: 'bob.w@example.com',
-    phone: '987-654-3210',
-    bio: 'Experienced Cloud Engineer specializing in AWS and infrastructure as code. Certified AWS Solutions Architect with a track record of designing scalable and resilient cloud solutions.',
-    skills: ['AWS', 'Terraform', 'Docker', 'Kubernetes', 'CI/CD'],
-  },
-  {
-    id: 3,
-    name: 'Charlie Brown',
-    job: 'Frontend Developer',
-    avatarId: 'user-avatar-1',
-    status: 'Contacted',
-    appliedDate: '2023-10-08',
-    email: 'charlie.b@example.com',
-    phone: '555-555-5555',
-    bio: 'Aspiring developer eager to contribute to a fast-paced team. Strong foundation in HTML, CSS, and JavaScript, with recent experience in React.',
-     skills: ['HTML', 'CSS', 'JavaScript', 'React', 'Git'],
-  },
-   {
-    id: 4,
-    name: 'Diana Prince',
-    job: 'UX/UI Designer',
-    avatarId: 'user-avatar-2',
-    status: 'New',
-    appliedDate: '2023-10-11',
-    email: 'diana.p@example.com',
-    phone: '111-222-3333',
-    bio: 'User-centric designer focused on creating seamless and beautiful experiences. Skilled in the entire design process from user research to high-fidelity prototyping.',
-    skills: ['UX Research', 'Wireframing', 'Prototyping', 'Figma', 'Adobe XD'],
-  },
-];
+import { format } from 'date-fns';
 
 export default function CandidateProfilePage() {
   const params = useParams();
-  const candidateId = params.id;
+  const applicationId = params.id as string;
+  const [application, setApplication] = useState<HydratedApplication | null>(null);
+  const [certificates, setCertificates] = useState<OutsideCertificate[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  // Find the candidate from mock data
-  const candidate = candidates.find(c => c.id.toString() === candidateId);
+  useEffect(() => {
+    if (applicationId) {
+      const fetchDetails = async () => {
+        setLoading(true);
+        const appDetails = await getApplicationDetails(applicationId);
+        setApplication(appDetails);
+        if (appDetails) {
+          const certs = await getLearnerCertificates(appDetails.learner.uid);
+          setCertificates(certs);
+        }
+        setLoading(false);
+      };
+      fetchDetails();
+    }
+  }, [applicationId]);
+  
+  const formatDateSafe = (date: any) => {
+    try {
+      if (!date) return 'N/A';
+      if (typeof date.toDate === 'function') {
+        return format(date.toDate(), 'MMMM d, yyyy');
+      }
+      return format(new Date(date), 'MMMM d, yyyy');
+    } catch (error) {
+      return 'Invalid Date';
+    }
+  };
 
-  if (!candidate) {
+
+  if (loading) {
+     return (
+      <div className="flex h-full items-center justify-center">
+        <Loader2 className="h-16 w-16 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!application) {
     return (
         <div className="flex flex-col items-center justify-center h-full text-center p-8">
             <Card>
@@ -77,10 +66,10 @@ export default function CandidateProfilePage() {
                     <CardTitle>Candidate Not Found</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <p className="text-muted-foreground mb-4">Sorry, we couldn't find a candidate with that ID.</p>
+                    <p className="text-muted-foreground mb-4">Sorry, we couldn't find an application with that ID.</p>
                     <Button asChild>
                         <Link href="/recruiter/candidates">
-                            <ArrowLeft className="mr-2" />
+                            <ArrowLeft className="mr-2 h-4 w-4" />
                             Back to Candidates
                         </Link>
                     </Button>
@@ -89,8 +78,8 @@ export default function CandidateProfilePage() {
         </div>
     );
   }
-
-  const avatarSrc = placeholderImages.find(p => p.id === candidate.avatarId)?.imageUrl;
+  
+  const { learner, job, status } = application;
 
   return (
     <div className="space-y-8">
@@ -103,45 +92,44 @@ export default function CandidateProfilePage() {
             </Button>
             <div className="flex items-start gap-6">
                 <Avatar className="h-24 w-24 border-4 border-background shadow-md">
-                    <AvatarImage src={avatarSrc} alt={candidate.name} />
-                    <AvatarFallback className="text-3xl">{candidate.name.charAt(0)}</AvatarFallback>
+                    <AvatarImage src={learner.photoURL ?? undefined} alt={learner.name} />
+                    <AvatarFallback className="text-3xl">{learner.name.charAt(0)}</AvatarFallback>
                 </Avatar>
                 <div className="flex-1">
-                    <h1 className="text-4xl font-bold font-headline">{candidate.name}</h1>
+                    <h1 className="text-4xl font-bold font-headline">{learner.name}</h1>
                     <p className="text-lg text-muted-foreground flex items-center gap-2 mt-1">
-                        <Briefcase className="h-5 w-5" /> Applying for {candidate.job}
+                        <Briefcase className="h-5 w-5" /> Applying for {job.title}
                     </p>
                     <div className="flex gap-4 mt-2 text-sm text-muted-foreground">
-                        <span className="flex items-center gap-2"><Mail className="h-4 w-4" /> {candidate.email}</span>
-                        <span className="flex items-center gap-2"><Phone className="h-4 w-4" /> {candidate.phone}</span>
+                        <span className="flex items-center gap-2"><Mail className="h-4 w-4" /> {learner.email}</span>
+                        {/* <span className="flex items-center gap-2"><Phone className="h-4 w-4" /> {candidate.phone}</span> */}
                     </div>
                 </div>
                  <div className="flex items-center gap-2">
                     <Button>Contact Candidate</Button>
-                    <Badge variant={candidate.status === 'New' ? 'default' : 'secondary'} className="text-sm py-1 px-3">{candidate.status}</Badge>
+                    <Badge variant={status === 'applied' ? 'default' : 'secondary'} className="text-sm py-1 px-3 capitalize">{status}</Badge>
                 </div>
             </div>
         </div>
-
-        <Card>
-            <CardHeader>
-                <CardTitle>Professional Summary</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <p className="text-muted-foreground">{candidate.bio}</p>
-            </CardContent>
-        </Card>
-
+        
          <Card>
             <CardHeader>
-                <CardTitle>Skills</CardTitle>
+                <CardTitle>Skills & Certifications</CardTitle>
             </CardHeader>
             <CardContent>
-                <div className="flex flex-wrap gap-2">
-                    {candidate.skills.map(skill => (
-                        <Badge key={skill} variant="secondary" className="text-base font-normal">{skill}</Badge>
-                    ))}
-                </div>
+                {certificates.length > 0 ? (
+                    <div className="space-y-4">
+                        {certificates.map(cert => (
+                            <div key={cert.id} className="p-3 rounded-md border bg-muted/50">
+                                <p className="font-semibold">{cert.course_title}</p>
+                                <p className="text-sm text-muted-foreground">Issued by {cert.organisation}</p>
+                                <p className="text-xs text-muted-foreground mt-1">Issued on {formatDateSafe(cert.issue_date)}</p>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <p className="text-muted-foreground">This learner has not listed any certificates.</p>
+                )}
             </CardContent>
         </Card>
 
