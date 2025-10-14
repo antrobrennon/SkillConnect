@@ -24,6 +24,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import type { UserProfile } from '@/lib/types';
 
 const formSchema = z.object({
   name: z.string().optional(),
@@ -79,14 +80,20 @@ export default function AuthForm() {
             data.password
           );
           await updateProfile(userCredential.user, { displayName: data.name });
-          await createUserProfile(userCredential.user.uid, {
+
+          const profileData: Omit<UserProfile, 'uid'> = {
             email: data.email,
             name: data.name,
             is_learner: data.role === 'learner',
             photoURL: userCredential.user.photoURL,
-            jobSearchActive: data.role === 'learner' ? true : undefined,
-            certificate_ids: [],
-          });
+          };
+
+          if (data.role === 'learner') {
+            profileData.jobSearchActive = true;
+            profileData.certificate_ids = [];
+          }
+
+          await createUserProfile(userCredential.user.uid, profileData);
         } else {
           await signInWithEmailAndPassword(auth, data.email, data.password);
         }
@@ -111,14 +118,18 @@ export default function AuthForm() {
         const existingProfile = await getUserProfile(user.uid);
 
         if (!existingProfile) {
-            await createUserProfile(user.uid, {
+            const profileData: Omit<UserProfile, 'uid'> = {
               name: user.displayName || 'New User',
               email: user.email!,
               is_learner: role === 'learner',
               photoURL: user.photoURL,
-              jobSearchActive: role === 'learner' ? true : undefined,
-              certificate_ids: [],
-            });
+            };
+
+            if (role === 'learner') {
+              profileData.jobSearchActive = true;
+              profileData.certificate_ids = [];
+            }
+            await createUserProfile(user.uid, profileData);
         } else if (existingProfile.is_learner !== (role === 'learner')) {
           toast({
             variant: 'destructive',
