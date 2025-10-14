@@ -31,9 +31,9 @@ export default function RoleSelectionPage() {
       }
 
       if (user.is_learner) {
-        router.push('/learner/dashboard');
+        router.replace('/learner/dashboard');
       } else {
-        router.push('/recruiter/dashboard');
+        router.replace('/recruiter/dashboard');
       }
     }
   }, [user, loading, router, roleFromUrl]);
