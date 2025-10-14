@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import {
   Card,
@@ -11,34 +11,22 @@ import {
   CardDescription,
 } from '@/components/ui/card';
 import { ArrowRight, Briefcase, User, Loader2 } from 'lucide-react';
-import { signOut } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
 
 export default function RoleSelectionPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const roleFromUrl = searchParams.get('role');
 
   useEffect(() => {
     if (!loading && user) {
-      if (roleFromUrl) {
-        // If user wants to switch roles, sign them out first.
-        signOut(auth).then(() => {
-            router.push(`/login?role=${roleFromUrl}`);
-        });
-        return;
-      }
-
       if (user.is_learner) {
         router.replace('/learner/dashboard');
       } else {
         router.replace('/recruiter/dashboard');
       }
     }
-  }, [user, loading, router, roleFromUrl]);
+  }, [user, loading, router]);
 
-  if (loading || (!loading && user && !roleFromUrl)) {
+  if (loading || user) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />

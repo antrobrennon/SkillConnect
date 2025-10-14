@@ -30,7 +30,7 @@ export default function AuthenticatedLayout({
   }
 
   if (!user) {
-    return null;
+    return null; // or a redirect, but the useEffect handles it
   }
 
   return (

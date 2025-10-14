@@ -14,14 +14,14 @@ import {
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { createUserProfile, getUserProfile } from '@/lib/firestore';
-import { useAuth } from '@/hooks/use-auth';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { CardContent, CardFooter } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Briefcase, User } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { useAuth } from '@/hooks/use-auth';
 
 const loginSchema = z.object({
   email: z.string().email({ message: 'Invalid email address.' }),
@@ -46,7 +46,6 @@ export default function AuthForm({ role }: AuthFormProps) {
   const router = useRouter();
   const { toast } = useToast();
   const { refreshUserProfile } = useAuth();
-  const roleName = role === 'recruiter' ? 'Recruiter' : 'Learner';
   const isLearner = role === 'learner';
 
   const [isSignUp, setIsSignUp] = useState(false);
@@ -62,13 +61,18 @@ export default function AuthForm({ role }: AuthFormProps) {
       : { email: '', password: '' },
   });
 
+  const handleAuthSuccess = async () => {
+    await refreshUserProfile();
+    router.replace(isLearner ? '/learner/dashboard' : '/recruiter/dashboard');
+    toast({ title: 'Success', description: `Welcome!` });
+  };
+
   const onSubmit = (data: FormData) => {
     startTransition(async () => {
       try {
-        let userCredential;
         if (isSignUp) {
           const { name, email, password } = data as z.infer<typeof signupSchema>;
-          userCredential = await createUserWithEmailAndPassword(
+          const userCredential = await createUserWithEmailAndPassword(
             auth,
             email,
             password
@@ -82,11 +86,9 @@ export default function AuthForm({ role }: AuthFormProps) {
           });
         } else {
           const { email, password } = data as z.infer<typeof loginSchema>;
-          userCredential = await signInWithEmailAndPassword(auth, email, password);
+          await signInWithEmailAndPassword(auth, email, password);
         }
-        await refreshUserProfile();
-        router.push(isLearner ? '/learner/dashboard' : '/recruiter/dashboard');
-        toast({ title: 'Success', description: `Welcome, ${roleName}!` });
+        await handleAuthSuccess();
       } catch (error: any) {
         toast({
           variant: 'destructive',
@@ -113,17 +115,21 @@ export default function AuthForm({ role }: AuthFormProps) {
               is_learner: isLearner,
               photoURL: user.photoURL,
             });
+        } else if (existingProfile.is_learner !== isLearner) {
+          // If role is different, we can't just switch it. 
+          // For this app, we will show an error.
+          // In a real app, you might want to ask the user to confirm.
+           toast({
+            variant: 'destructive',
+            title: 'Role Mismatch',
+            description: `You are already registered as a ${existingProfile.is_learner ? 'Learner' : 'Recruiter'}. Please log in with the correct role.`,
+          });
+          await auth.signOut();
+          router.push('/');
+          return;
         }
         
-        await refreshUserProfile();
-        // We need to fetch the profile again to get the role
-        const profile = await getUserProfile(user.uid);
-        
-        router.push(profile?.is_learner ? '/learner/dashboard' : '/recruiter/dashboard');
-        toast({
-          title: 'Success',
-          description: `Welcome, ${user.displayName}!`,
-        });
+        await handleAuthSuccess();
 
       } catch (error: any) {
         toast({
