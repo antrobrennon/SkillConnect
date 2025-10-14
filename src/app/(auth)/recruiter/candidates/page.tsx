@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -96,7 +97,9 @@ export default function CandidatesPage() {
                                             </Button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end">
-                                            <DropdownMenuItem>View Profile</DropdownMenuItem>
+                                            <DropdownMenuItem asChild>
+                                                <Link href={`/recruiter/candidates/${candidate.id}`}>View Profile</Link>
+                                            </DropdownMenuItem>
                                             <DropdownMenuItem>Contact</DropdownMenuItem>
                                             <DropdownMenuItem>Archive</DropdownMenuItem>
                                         </DropdownMenuContent>
