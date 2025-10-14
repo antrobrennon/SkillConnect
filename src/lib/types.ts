@@ -1,0 +1,49 @@
+import type { Timestamp } from 'firebase/firestore';
+
+export interface UserProfile {
+  uid: string;
+  email: string;
+  name: string;
+  is_learner: boolean;
+  certificate_ids?: string[];
+  photoURL?: string | null;
+  jobSearchActive?: boolean;
+}
+
+export interface Certificate {
+  certificate_id: string;
+  completion_date: string | Timestamp;
+  course_title: string;
+  email_id: string;
+  full_name: string;
+  issue_date: string | Timestamp;
+  learner_id: string;
+  organisation: string;
+  level?: number;
+}
+
+export interface OutsideCertificate extends Certificate {
+  submitted: boolean;
+}
+
+export interface Job {
+  id: string;
+  recruiterId: string;
+  recruiterName: string;
+  recruiterEmail: string;
+  title: string;
+  location: string;
+  fullDescription: string;
+  shortDescription: string;
+  requiredCourses: string[];
+  createdAt: Timestamp;
+}
+
+export interface Application {
+  id: string;
+  jobId: string;
+  learnerId: string;
+  recruiterId: string;
+  status: 'applied' | 'viewed' | 'contacted' | 'rejected';
+  appliedAt: Timestamp;
+}

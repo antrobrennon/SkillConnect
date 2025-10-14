@@ -1,3 +1,40 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "user-avatar-1",
+      "description": "User avatar placeholder 1",
+      "imageUrl": "https://picsum.photos/seed/avatar1/200/200",
+      "imageHint": "person face"
+    },
+    {
+      "id": "user-avatar-2",
+      "description": "User avatar placeholder 2",
+      "imageUrl": "https://picsum.photos/seed/avatar2/200/200",
+      "imageHint": "person portrait"
+    },
+    {
+      "id": "company-logo-1",
+      "description": "Company logo for Innovate Inc.",
+      "imageUrl": "https://picsum.photos/seed/logo1/200/200",
+      "imageHint": "abstract logo"
+    },
+    {
+      "id": "company-logo-2",
+      "description": "Company logo for Data Solutions",
+      "imageUrl": "https://picsum.photos/seed/logo2/200/200",
+      "imageHint": "tech logo"
+    },
+    {
+      "id": "company-logo-3",
+      "description": "Company logo for Creative Minds",
+      "imageUrl": "https://picsum.photos/seed/logo3/200/200",
+      "imageHint": "design logo"
+    },
+    {
+      "id": "certificate-background",
+      "description": "Abstract background for certificates",
+      "imageUrl": "https://picsum.photos/seed/certbg/600/400",
+      "imageHint": "abstract pattern"
+    }
+  ]
 }
