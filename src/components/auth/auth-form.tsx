@@ -11,6 +11,7 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   updateProfile,
+  signOut,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { createUserProfile, getUserProfile } from '@/lib/firestore';
@@ -116,16 +117,13 @@ export default function AuthForm({ role }: AuthFormProps) {
               photoURL: user.photoURL,
             });
         } else if (existingProfile.is_learner !== isLearner) {
-          // If role is different, we can't just switch it. 
-          // For this app, we will show an error.
-          // In a real app, you might want to ask the user to confirm.
-           toast({
+          toast({
             variant: 'destructive',
             title: 'Role Mismatch',
             description: `You are already registered as a ${existingProfile.is_learner ? 'Learner' : 'Recruiter'}. Please log in with the correct role.`,
           });
-          await auth.signOut();
-          router.push('/');
+          await signOut(auth); // THIS IS THE CRITICAL FIX
+          router.replace('/'); // Redirect to homepage after signing out
           return;
         }
         
