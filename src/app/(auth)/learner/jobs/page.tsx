@@ -70,7 +70,9 @@ export default function LearnerJobsPage() {
                     <Badge key={course} variant="secondary">{course}</Badge>
                   ))}
                 </div>
-                <Button className="w-full">View Details</Button>
+                <Button asChild className="w-full">
+                  <Link href={`/learner/jobs/${job.id}`}>View Details</Link>
+                </Button>
               </CardFooter>
             </Card>
           ))}
