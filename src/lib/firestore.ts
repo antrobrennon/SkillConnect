@@ -1,10 +1,10 @@
-import { doc, setDoc, getDoc, updateDoc, collection, getDocs, query, where, Timestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, updateDoc, collection, getDocs, query, where, Timestamp, documentId } from 'firebase/firestore';
 import { db } from './firebase';
 import type { UserProfile, OutsideCertificate, Job, Certificate } from './types';
 
 export async function createUserProfile(uid: string, data: Omit<UserProfile, 'uid'>) {
   try {
-    const profileData = {
+    const profileData: any = {
       ...data,
       uid,
     };
@@ -43,23 +43,22 @@ export async function getLearnerCertificates(uid: string): Promise<OutsideCertif
     }
 
     const certificateIds = userProfile.certificate_ids;
+    if (certificateIds.length === 0) {
+        return [];
+    }
+    
     const certificates: OutsideCertificate[] = [];
     
-    // Firestore's 'in' query is limited to 30 items. 
-    // If there can be more, we need to fetch in batches.
-    const promises = [];
+    // Firestore's 'in' query is limited to 30 items.
+    // Fetch in batches to avoid this limitation.
     for (let i = 0; i < certificateIds.length; i += 30) {
         const batchIds = certificateIds.slice(i, i + 30);
-        const q = query(collection(db, 'certificates'), where('certificate_id', 'in', batchIds));
-        promises.push(getDocs(q));
-    }
-
-    const snapshots = await Promise.all(promises);
-    snapshots.forEach(snapshot => {
-        snapshot.forEach((doc) => {
+        const q = query(collection(db, 'certificates'), where(documentId(), 'in', batchIds));
+        const querySnapshot = await getDocs(q);
+        querySnapshot.forEach((doc) => {
             certificates.push({ id: doc.id, ...doc.data() } as OutsideCertificate);
         });
-    });
+    }
 
     return certificates;
   } catch (error) {
