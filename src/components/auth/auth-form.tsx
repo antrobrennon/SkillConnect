@@ -84,6 +84,8 @@ export default function AuthForm({ role }: AuthFormProps) {
             name,
             is_learner: isLearner,
             photoURL: userCredential.user.photoURL,
+            jobSearchActive: isLearner ? true : false,
+            certificate_ids: [],
           });
         } else {
           const { email, password } = data as z.infer<typeof loginSchema>;
@@ -115,6 +117,8 @@ export default function AuthForm({ role }: AuthFormProps) {
               email: user.email!,
               is_learner: isLearner,
               photoURL: user.photoURL,
+              jobSearchActive: isLearner ? true : false,
+              certificate_ids: [],
             });
         } else if (existingProfile.is_learner !== isLearner) {
           toast({

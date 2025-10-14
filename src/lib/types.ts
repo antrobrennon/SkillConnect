@@ -5,9 +5,9 @@ export interface UserProfile {
   email: string;
   name: string;
   is_learner: boolean;
-  certificate_ids?: string[];
   photoURL?: string | null;
   jobSearchActive?: boolean;
+  certificate_ids?: string[];
 }
 
 export interface Certificate {

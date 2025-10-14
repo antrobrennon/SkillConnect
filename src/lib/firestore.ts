@@ -2,13 +2,11 @@ import { doc, setDoc, getDoc, updateDoc, collection, getDocs, query, where, Time
 import { db } from './firebase';
 import type { UserProfile, OutsideCertificate, Job } from './types';
 
-export async function createUserProfile(uid: string, data: Omit<UserProfile, 'uid' | 'jobSearchActive' | 'certificate_ids'>) {
+export async function createUserProfile(uid: string, data: Omit<UserProfile, 'uid'>) {
   try {
     await setDoc(doc(db, 'users', uid), {
       ...data,
       uid,
-      jobSearchActive: data.is_learner ? true : false,
-      certificate_ids: [],
     });
   } catch (error) {
     console.error("Error creating user profile: ", error);
