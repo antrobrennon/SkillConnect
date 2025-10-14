@@ -5,7 +5,6 @@ import { useEffect } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { Loader2 } from 'lucide-react';
-import { ThemeProvider } from '@/components/theme-provider';
 
 export default function AuthenticatedLayout({
   children,
@@ -34,8 +33,6 @@ export default function AuthenticatedLayout({
   }
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-      <SidebarProvider>{children}</SidebarProvider>
-    </ThemeProvider>
+    <SidebarProvider>{children}</SidebarProvider>
   );
 }
