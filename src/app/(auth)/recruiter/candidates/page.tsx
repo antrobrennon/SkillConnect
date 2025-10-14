@@ -37,8 +37,8 @@ export default function CandidatesPage() {
       case 'declined': return 'destructive';
       case 'viewed':
       case 'contacted':
-        return 'secondary';
       case 'applied':
+        return 'secondary';
       default:
         return 'outline';
     }
@@ -102,7 +102,7 @@ export default function CandidatesPage() {
                                                 <Link href={`/recruiter/candidates/${app.id}`}>View Profile</Link>
                                             </DropdownMenuItem>
                                             <DropdownMenuItem asChild>
-                                                <a href={`mailto:${app.learner.email}`}>Contact</a>
+                                                <Link href="/recruiter/messages">Contact</Link>
                                             </DropdownMenuItem>
                                             <DropdownMenuItem>Archive</DropdownMenuItem>
                                         </DropdownMenuContent>

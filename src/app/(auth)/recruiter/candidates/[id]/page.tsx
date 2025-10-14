@@ -10,7 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Briefcase, Mail, Phone, Loader2, GraduationCap, Check, X } from 'lucide-react';
+import { ArrowLeft, Briefcase, Mail, Phone, Loader2, GraduationCap, Check, X, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
@@ -126,7 +126,12 @@ export default function CandidateProfilePage() {
                             <Briefcase className="h-5 w-5" /> Applying for {job.title}
                         </p>
                         <div className="flex gap-4 mt-2 text-sm text-muted-foreground">
-                            <span className="flex items-center gap-2"><Mail className="h-4 w-4" /> {learner.email}</span>
+                            <Button variant="link" className="p-0 h-auto" asChild>
+                                <a href={`mailto:${learner.email}`} className="flex items-center gap-2"><Mail className="h-4 w-4" /> {learner.email}</a>
+                            </Button>
+                            <Button variant="link" className="p-0 h-auto" asChild>
+                                <Link href="/recruiter/messages" className="flex items-center gap-2"><MessageSquare className="h-4 w-4" /> Message</Link>
+                            </Button>
                         </div>
                     </div>
                 </div>
