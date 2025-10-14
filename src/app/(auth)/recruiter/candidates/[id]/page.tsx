@@ -106,7 +106,9 @@ export default function CandidateProfilePage() {
                     </div>
                 </div>
                  <div className="flex items-center gap-2">
-                    <Button>Contact Candidate</Button>
+                    <Button asChild>
+                        <a href={`mailto:${learner.email}`}>Contact Candidate</a>
+                    </Button>
                     <Badge variant={status === 'applied' ? 'default' : 'secondary'} className="text-sm py-1 px-3 capitalize">{status}</Badge>
                 </div>
             </div>

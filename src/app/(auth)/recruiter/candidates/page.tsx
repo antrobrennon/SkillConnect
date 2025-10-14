@@ -97,7 +97,9 @@ export default function CandidatesPage() {
                                             <DropdownMenuItem asChild>
                                                 <Link href={`/recruiter/candidates/${app.id}`}>View Profile</Link>
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem>Contact</DropdownMenuItem>
+                                            <DropdownMenuItem asChild>
+                                                <a href={`mailto:${app.learner.email}`}>Contact</a>
+                                            </DropdownMenuItem>
                                             <DropdownMenuItem>Archive</DropdownMenuItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
