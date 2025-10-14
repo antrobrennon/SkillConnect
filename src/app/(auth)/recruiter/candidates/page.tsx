@@ -31,12 +31,16 @@ export default function CandidatesPage() {
     }
   }, [user]);
 
-  const getStatusVariant = (status: string) => {
+  const getStatusVariant = (status: string): "default" | "secondary" | "destructive" | "outline" => {
     switch (status) {
-      case 'applied': return 'default';
-      case 'viewed': return 'secondary';
-      case 'contacted': return 'outline';
-      default: return 'secondary';
+      case 'accepted': return 'default';
+      case 'declined': return 'destructive';
+      case 'viewed':
+      case 'contacted':
+        return 'secondary';
+      case 'applied':
+      default:
+        return 'outline';
     }
   };
 

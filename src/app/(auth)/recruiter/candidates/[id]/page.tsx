@@ -1,18 +1,20 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useTransition } from 'react';
 import { useParams } from 'next/navigation';
-import { getApplicationDetails, getLearnerCertificates } from '@/lib/firestore';
-import type { HydratedApplication, OutsideCertificate } from '@/lib/types';
+import { getApplicationDetails, getLearnerCertificates, updateApplicationStatus } from '@/lib/firestore';
+import type { HydratedApplication, OutsideCertificate, Application } from '@/lib/types';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Briefcase, Mail, Phone, Loader2, GraduationCap } from 'lucide-react';
+import { ArrowLeft, Briefcase, Mail, Phone, Loader2, GraduationCap, Check, X } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
+import { useToast } from '@/hooks/use-toast';
+
 
 export default function CandidateProfilePage() {
   const params = useParams();
@@ -20,6 +22,8 @@ export default function CandidateProfilePage() {
   const [application, setApplication] = useState<HydratedApplication | null>(null);
   const [certificates, setCertificates] = useState<OutsideCertificate[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isPending, startTransition] = useTransition();
+  const { toast } = useToast();
 
   useEffect(() => {
     if (applicationId) {
@@ -37,6 +41,25 @@ export default function CandidateProfilePage() {
     }
   }, [applicationId]);
   
+  const handleStatusUpdate = (newStatus: Application['status']) => {
+    startTransition(async () => {
+      try {
+        await updateApplicationStatus(applicationId, newStatus);
+        setApplication(prev => prev ? { ...prev, status: newStatus } : null);
+        toast({
+          title: "Status Updated",
+          description: `Candidate status changed to ${newStatus}.`
+        });
+      } catch (error: any) {
+         toast({
+          variant: "destructive",
+          title: "Update Failed",
+          description: error.message || "Could not update candidate status."
+        });
+      }
+    });
+  };
+
   const formatDateSafe = (date: any) => {
     try {
       if (!date) return 'N/A';
@@ -80,6 +103,7 @@ export default function CandidateProfilePage() {
   }
   
   const { learner, job, status } = application;
+  const isActionable = status === 'applied' || status === 'viewed' || status === 'contacted';
 
   return (
     <div className="space-y-8">
@@ -90,27 +114,37 @@ export default function CandidateProfilePage() {
                     Back to all candidates
                 </Link>
             </Button>
-            <div className="flex items-start gap-6">
-                <Avatar className="h-24 w-24 border-4 border-background shadow-md">
-                    <AvatarImage src={learner.photoURL ?? undefined} alt={learner.name} />
-                    <AvatarFallback className="text-3xl">{learner.name.charAt(0)}</AvatarFallback>
-                </Avatar>
-                <div className="flex-1">
-                    <h1 className="text-4xl font-bold font-headline">{learner.name}</h1>
-                    <p className="text-lg text-muted-foreground flex items-center gap-2 mt-1">
-                        <Briefcase className="h-5 w-5" /> Applying for {job.title}
-                    </p>
-                    <div className="flex gap-4 mt-2 text-sm text-muted-foreground">
-                        <span className="flex items-center gap-2"><Mail className="h-4 w-4" /> {learner.email}</span>
-                        {/* <span className="flex items-center gap-2"><Phone className="h-4 w-4" /> {candidate.phone}</span> */}
+            <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex items-start gap-6">
+                    <Avatar className="h-24 w-24 border-4 border-background shadow-md">
+                        <AvatarImage src={learner.photoURL ?? undefined} alt={learner.name} />
+                        <AvatarFallback className="text-3xl">{learner.name.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1">
+                        <h1 className="text-4xl font-bold font-headline">{learner.name}</h1>
+                        <p className="text-lg text-muted-foreground flex items-center gap-2 mt-1">
+                            <Briefcase className="h-5 w-5" /> Applying for {job.title}
+                        </p>
+                        <div className="flex gap-4 mt-2 text-sm text-muted-foreground">
+                            <span className="flex items-center gap-2"><Mail className="h-4 w-4" /> {learner.email}</span>
+                        </div>
                     </div>
                 </div>
                  <div className="flex items-center gap-2">
-                    <Button asChild>
-                        <a href={`mailto:${learner.email}`}>Contact Candidate</a>
-                    </Button>
-                    <Badge variant={status === 'applied' ? 'default' : 'secondary'} className="text-sm py-1 px-3 capitalize">{status}</Badge>
-                </div>
+                    {isActionable && (
+                      <>
+                        <Button variant="outline" size="sm" onClick={() => handleStatusUpdate('declined')} disabled={isPending}>
+                          {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <X className="mr-2 h-4 w-4"/>}
+                          Decline
+                        </Button>
+                        <Button size="sm" onClick={() => handleStatusUpdate('accepted')} disabled={isPending}>
+                          {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4"/>}
+                          Accept
+                        </Button>
+                      </>
+                    )}
+                    <Badge variant={status === 'accepted' ? 'default' : status === 'declined' ? 'destructive' : 'secondary'} className="text-sm py-1 px-3 capitalize">{status}</Badge>
+                 </div>
             </div>
         </div>
         

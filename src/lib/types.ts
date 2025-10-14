@@ -46,7 +46,7 @@ export interface Application {
   jobId: string;
   learnerId: string;
   recruiterId: string;
-  status: 'applied' | 'viewed' | 'contacted' | 'rejected';
+  status: 'applied' | 'viewed' | 'contacted' | 'accepted' | 'declined';
   appliedAt: Timestamp;
 }
 
@@ -56,4 +56,3 @@ export interface HydratedApplication extends Application {
     learner: UserProfile;
     job: Job;
 }
-

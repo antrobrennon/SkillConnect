@@ -217,3 +217,13 @@ export async function getApplicationDetails(applicationId: string) {
     return null;
   }
 }
+
+export async function updateApplicationStatus(applicationId: string, status: Application['status']) {
+    try {
+        const appRef = doc(db, 'applications', applicationId);
+        await updateDoc(appRef, { status });
+    } catch (error) {
+        console.error("Error updating application status:", error);
+        throw new Error("Failed to update application status.");
+    }
+}
