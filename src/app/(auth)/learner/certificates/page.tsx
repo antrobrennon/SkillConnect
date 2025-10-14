@@ -118,7 +118,7 @@ export default function CertificatesPage() {
                 <div className="bg-muted/50 px-6 py-3 border-t">
                     <DialogTrigger asChild>
                          <button className="flex items-center justify-between w-full text-sm font-medium text-primary hover:underline">
-                            <span>Certificate Number: {cert.certificate_id}</span>
+                            <span>View Details</span>
                             <ExternalLink className="h-4 w-4" />
                         </button>
                     </DialogTrigger>
@@ -163,8 +163,7 @@ export default function CertificatesPage() {
                   {cert.level !== undefined && (
                      <div className="grid grid-cols-2 items-center gap-4">
                          <div className="flex items-center gap-2 text-sm font-semibold">
-                           <Badge variant="secondary" className={`w-fit ${getLevelColor(cert.level)}`}>NSQF</Badge>
-                           <span>Level</span>
+                           <span>NSQF Level</span>
                          </div>
                          <p className="text-sm text-muted-foreground text-right">{cert.level}</p>
                       </div>
