@@ -20,6 +20,7 @@ export interface Certificate {
   learner_id: string;
   organisation: string;
   level?: number;
+  pathway?: string;
 }
 
 export interface OutsideCertificate extends Certificate {
