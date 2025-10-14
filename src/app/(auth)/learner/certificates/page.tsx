@@ -4,12 +4,20 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { getLearnerCertificates } from '@/lib/firestore';
 import type { OutsideCertificate } from '@/lib/types';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format } from 'date-fns';
-import { GraduationCap, Building, Calendar, Hash } from 'lucide-react';
+import { GraduationCap, Building, Calendar, Hash, ExternalLink, User } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 export default function CertificatesPage() {
   const { user, loading: authLoading } = useAuth();
@@ -33,15 +41,21 @@ export default function CertificatesPage() {
   const formatDateSafe = (date: any) => {
     try {
       if (!date) return 'N/A';
-      // Firestore Timestamps have a toDate() method
       if (typeof date.toDate === 'function') {
         return format(date.toDate(), 'MMMM d, yyyy');
       }
-      // Handle string dates
       return format(new Date(date), 'MMMM d, yyyy');
     } catch (error) {
       return 'Invalid Date';
     }
+  };
+
+  const getLevelColor = (level?: number) => {
+    if (level === undefined) return "bg-secondary text-secondary-foreground";
+    if (level >= 1 && level <= 3) return "bg-green-100 text-green-800";
+    if (level >= 4 && level <= 6) return "bg-yellow-100 text-yellow-800";
+    if (level >= 7) return "bg-blue-100 text-blue-800";
+    return "bg-secondary text-secondary-foreground";
   };
 
 
@@ -55,44 +69,116 @@ export default function CertificatesPage() {
       </div>
 
       {loading ? (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="space-y-4">
           {[...Array(3)].map((_, i) => (
-            <Card key={i}>
-              <CardHeader><Skeleton className="h-6 w-3/4" /></CardHeader>
-              <CardContent className="space-y-4">
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-5/6" />
-                <Skeleton className="h-4 w-4/6" />
-              </CardContent>
-              <CardFooter><Skeleton className="h-10 w-24" /></CardFooter>
+            <Card key={i} className="p-4">
+                <div className="flex justify-between items-start">
+                    <div className="space-y-2">
+                        <Skeleton className="h-6 w-48" />
+                        <Skeleton className="h-4 w-64" />
+                    </div>
+                    <Skeleton className="h-6 w-20 rounded-full" />
+                </div>
+                <div className="space-y-2 mt-4">
+                    <Skeleton className="h-4 w-56" />
+                    <Skeleton className="h-4 w-48" />
+                </div>
+                <div className="mt-4 border-t pt-4">
+                    <Skeleton className="h-5 w-40" />
+                </div>
             </Card>
           ))}
         </div>
       ) : certificates.length > 0 ? (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="space-y-4">
           {certificates.map((cert) => (
-            <Card key={cert.certificate_id} className="flex flex-col justify-between hover:shadow-xl transition-shadow duration-300">
-              <CardHeader>
-                <Badge variant="secondary" className="w-fit mb-2">{cert.level !== undefined ? `NSQF Level ${cert.level}` : 'Standard'}</Badge>
-                <CardTitle className="font-headline text-xl leading-tight">{cert.course_title}</CardTitle>
-                <CardDescription className="flex items-center gap-2 pt-1">
-                    <Building className="h-4 w-4" /> {cert.organisation}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2 text-sm">
-                <div className="flex items-center gap-2 text-muted-foreground">
-                    <Calendar className="h-4 w-4" />
-                    <span>Issued: {formatDateSafe(cert.issue_date)}</span>
+            <Dialog key={cert.id}>
+              <Card className="hover:shadow-lg transition-shadow duration-300">
+                <div className="p-6">
+                    <div className="flex justify-between items-start gap-4">
+                        <div className="flex-1">
+                            <CardTitle className="font-headline text-xl leading-tight">{cert.course_title}</CardTitle>
+                            <CardDescription className="line-clamp-1">{cert.organisation}</CardDescription>
+                        </div>
+                        {cert.level !== undefined && (
+                            <Badge className={`border-transparent ${getLevelColor(cert.level)}`}>NSQF Level {cert.level}</Badge>
+                        )}
+                    </div>
+                    <div className="mt-4 space-y-2 text-sm text-muted-foreground">
+                         <div className="flex items-center gap-2">
+                            <Building className="h-4 w-4 flex-shrink-0" />
+                            <span>{cert.organisation}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Calendar className="h-4 w-4 flex-shrink-0" />
+                            <span>Issued: {formatDateSafe(cert.issue_date)}</span>
+                        </div>
+                    </div>
                 </div>
-                <div className="flex items-center gap-2 text-muted-foreground">
-                    <Hash className="h-4 w-4" />
-                    <span>ID: {cert.certificate_id.substring(0, 12)}...</span>
+                <div className="bg-muted/50 px-6 py-3 border-t">
+                    <DialogTrigger asChild>
+                         <button className="flex items-center justify-between w-full text-sm font-medium text-primary hover:underline">
+                            <span>Certificate Number: {cert.certificate_id}</span>
+                            <ExternalLink className="h-4 w-4" />
+                        </button>
+                    </DialogTrigger>
                 </div>
-              </CardContent>
-              <CardFooter>
-                <Button variant="outline">View Details</Button>
-              </CardFooter>
-            </Card>
+              </Card>
+               <DialogContent className="sm:max-w-[425px]">
+                <DialogHeader>
+                  <DialogTitle className="font-headline">{cert.course_title}</DialogTitle>
+                  <DialogDescription>
+                    Issued by {cert.organisation}.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                  <div className="grid grid-cols-2 items-center gap-4">
+                     <div className="flex items-center gap-2 text-sm font-semibold">
+                       <User className="h-4 w-4"/>
+                       <span>Recipient</span>
+                     </div>
+                     <p className="text-sm text-muted-foreground text-right">{cert.full_name}</p>
+                  </div>
+                   <div className="grid grid-cols-2 items-center gap-4">
+                     <div className="flex items-center gap-2 text-sm font-semibold">
+                       <GraduationCap className="h-4 w-4"/>
+                       <span>Course</span>
+                     </div>
+                     <p className="text-sm text-muted-foreground text-right">{cert.course_title}</p>
+                  </div>
+                   <div className="grid grid-cols-2 items-center gap-4">
+                     <div className="flex items-center gap-2 text-sm font-semibold">
+                       <Building className="h-4 w-4"/>
+                       <span>Organisation</span>
+                     </div>
+                     <p className="text-sm text-muted-foreground text-right">{cert.organisation}</p>
+                  </div>
+                   <div className="grid grid-cols-2 items-center gap-4">
+                     <div className="flex items-center gap-2 text-sm font-semibold">
+                       <Calendar className="h-4 w-4"/>
+                       <span>Issue Date</span>
+                     </div>
+                     <p className="text-sm text-muted-foreground text-right">{formatDateSafe(cert.issue_date)}</p>
+                  </div>
+                  {cert.level !== undefined && (
+                     <div className="grid grid-cols-2 items-center gap-4">
+                         <div className="flex items-center gap-2 text-sm font-semibold">
+                           <Badge variant="secondary" className={`w-fit ${getLevelColor(cert.level)}`}>NSQF</Badge>
+                           <span>Level</span>
+                         </div>
+                         <p className="text-sm text-muted-foreground text-right">{cert.level}</p>
+                      </div>
+                  )}
+                   <div className="grid grid-cols-2 items-center gap-4">
+                     <div className="flex items-center gap-2 text-sm font-semibold">
+                       <Hash className="h-4 w-4"/>
+                       <span>Certificate ID</span>
+                     </div>
+                      <p className="text-sm text-muted-foreground text-right break-all">{cert.certificate_id}</p>
+                  </div>
+                </div>
+              </DialogContent>
+            </Dialog>
           ))}
         </div>
       ) : (
