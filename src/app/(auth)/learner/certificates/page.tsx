@@ -73,7 +73,7 @@ export default function CertificatesPage() {
           {certificates.map((cert) => (
             <Card key={cert.certificate_id} className="flex flex-col justify-between hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <Badge variant="secondary" className="w-fit mb-2">{cert.level !== undefined ? `Level ${cert.level}` : 'Standard'}</Badge>
+                <Badge variant="secondary" className="w-fit mb-2">{cert.level !== undefined ? `NSQF Level ${cert.level}` : 'Standard'}</Badge>
                 <CardTitle className="font-headline text-xl leading-tight">{cert.course_title}</CardTitle>
                 <CardDescription className="flex items-center gap-2 pt-1">
                     <Building className="h-4 w-4" /> {cert.organisation}
