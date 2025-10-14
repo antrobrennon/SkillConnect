@@ -17,10 +17,10 @@ export default function CertificatesPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (user?.email) {
+    if (user?.uid) {
       const fetchCerts = async () => {
         setLoading(true);
-        const certs = await getLearnerCertificates(user.email);
+        const certs = await getLearnerCertificates(user.uid);
         setCertificates(certs);
         setLoading(false);
       };

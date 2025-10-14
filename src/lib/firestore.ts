@@ -1,13 +1,20 @@
 import { doc, setDoc, getDoc, updateDoc, collection, getDocs, query, where, Timestamp } from 'firebase/firestore';
 import { db } from './firebase';
-import type { UserProfile, OutsideCertificate, Job } from './types';
+import type { UserProfile, OutsideCertificate, Job, Certificate } from './types';
 
 export async function createUserProfile(uid: string, data: Omit<UserProfile, 'uid'>) {
   try {
-    await setDoc(doc(db, 'users', uid), {
+    const profileData = {
       ...data,
       uid,
-    });
+    };
+
+    if (data.is_learner) {
+      profileData.jobSearchActive = data.jobSearchActive ?? true;
+      profileData.certificate_ids = data.certificate_ids ?? [];
+    }
+    
+    await setDoc(doc(db, 'users', uid), profileData);
   } catch (error) {
     console.error("Error creating user profile: ", error);
     throw new Error('Failed to create user profile.');
@@ -28,14 +35,32 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
   }
 }
 
-export async function getLearnerCertificates(email: string): Promise<OutsideCertificate[]> {
+export async function getLearnerCertificates(uid: string): Promise<OutsideCertificate[]> {
   try {
-    const q = query(collection(db, 'outside_certificates'), where('email_id', '==', email));
-    const querySnapshot = await getDocs(q);
+    const userProfile = await getUserProfile(uid);
+    if (!userProfile || !userProfile.certificate_ids || userProfile.certificate_ids.length === 0) {
+      return [];
+    }
+
+    const certificateIds = userProfile.certificate_ids;
     const certificates: OutsideCertificate[] = [];
-    querySnapshot.forEach((doc) => {
-      certificates.push({ id: doc.id, ...doc.data() } as OutsideCertificate);
+    
+    // Firestore's 'in' query is limited to 30 items. 
+    // If there can be more, we need to fetch in batches.
+    const promises = [];
+    for (let i = 0; i < certificateIds.length; i += 30) {
+        const batchIds = certificateIds.slice(i, i + 30);
+        const q = query(collection(db, 'certificates'), where('certificate_id', 'in', batchIds));
+        promises.push(getDocs(q));
+    }
+
+    const snapshots = await Promise.all(promises);
+    snapshots.forEach(snapshot => {
+        snapshot.forEach((doc) => {
+            certificates.push({ id: doc.id, ...doc.data() } as OutsideCertificate);
+        });
     });
+
     return certificates;
   } catch (error) {
     console.error("Error fetching certificates: ", error);
