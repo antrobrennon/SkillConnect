@@ -1,14 +1,18 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useTransition } from 'react';
 import { useParams } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { useAuth } from '@/hooks/use-auth';
+import { createApplication, hasUserApplied } from '@/lib/firestore';
 import type { Job } from '@/lib/types';
+import { useToast } from '@/hooks/use-toast';
+
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Building, MapPin, Briefcase, Calendar, Loader2 } from 'lucide-react';
+import { ArrowLeft, Building, MapPin, Briefcase, Calendar, Loader2, CheckCircle } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 
@@ -17,23 +21,56 @@ export default function JobDetailsPage() {
   const jobId = params.id as string;
   const [job, setJob] = useState<Job | null>(null);
   const [loading, setLoading] = useState(true);
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [isPending, startTransition] = useTransition();
+  const [hasApplied, setHasApplied] = useState(false);
 
   useEffect(() => {
-    if (jobId) {
-      const fetchJob = async () => {
+    if (jobId && user?.uid) {
+      const fetchJobAndStatus = async () => {
         setLoading(true);
         const docRef = doc(db, 'jobs', jobId);
         const docSnap = await getDoc(docRef);
+        
         if (docSnap.exists()) {
           setJob({ id: docSnap.id, ...docSnap.data() } as Job);
+          const appliedStatus = await hasUserApplied(user.uid, jobId);
+          setHasApplied(appliedStatus);
         } else {
           console.log('No such document!');
         }
+        
         setLoading(false);
       };
-      fetchJob();
+      fetchJobAndStatus();
     }
-  }, [jobId]);
+  }, [jobId, user]);
+
+  const handleApply = () => {
+    if (!user || !job) return;
+
+    startTransition(async () => {
+      try {
+        await createApplication({
+          jobId: job.id,
+          learnerId: user.uid,
+          recruiterId: job.recruiterId,
+        });
+        setHasApplied(true);
+        toast({
+          title: 'Success!',
+          description: `You have successfully applied for ${job.title}.`,
+        });
+      } catch (error: any) {
+        toast({
+          variant: 'destructive',
+          title: 'Application Failed',
+          description: error.message || 'An unexpected error occurred.',
+        });
+      }
+    });
+  };
 
   const formatDateSafe = (date: any) => {
     try {
@@ -102,7 +139,14 @@ export default function JobDetailsPage() {
                 </p>
             </div>
           </div>
-          <Button size="lg">Apply Now</Button>
+           <Button size="lg" onClick={handleApply} disabled={isPending || hasApplied}>
+            {isPending ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : hasApplied ? (
+                <CheckCircle className="mr-2 h-4 w-4" />
+            ) : null}
+            {hasApplied ? 'Applied' : 'Apply Now'}
+          </Button>
         </div>
       </div>
 

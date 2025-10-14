@@ -1,6 +1,6 @@
-import { doc, setDoc, getDoc, updateDoc, collection, getDocs, query, where, Timestamp, documentId } from 'firebase/firestore';
+import { doc, setDoc, getDoc, updateDoc, collection, getDocs, query, where, Timestamp, documentId, addDoc } from 'firebase/firestore';
 import { db } from './firebase';
-import type { UserProfile, OutsideCertificate, Job, Certificate } from './types';
+import type { UserProfile, OutsideCertificate, Job, Certificate, Application } from './types';
 
 export async function createUserProfile(uid: string, data: Omit<UserProfile, 'uid'>) {
   try {
@@ -90,5 +90,34 @@ export async function addJob(jobData: Omit<Job, 'id' | 'createdAt'>): Promise<st
     } catch (error) {
         console.error("Error adding job:", error);
         throw new Error("Failed to post job.");
+    }
+}
+
+export async function createApplication(applicationData: Omit<Application, 'id' | 'appliedAt' | 'status'>) {
+    try {
+        await addDoc(collection(db, "applications"), {
+            ...applicationData,
+            status: 'applied',
+            appliedAt: Timestamp.now(),
+        });
+    } catch (error) {
+        console.error("Error creating application:", error);
+        throw new Error("Failed to apply for job.");
+    }
+}
+
+export async function hasUserApplied(learnerId: string, jobId: string): Promise<boolean> {
+    try {
+        const q = query(
+            collection(db, 'applications'),
+            where('learnerId', '==', learnerId),
+            where('jobId', '==', jobId)
+        );
+        const querySnapshot = await getDocs(q);
+        return !querySnapshot.empty;
+    } catch (error) {
+        console.error("Error checking application status:", error);
+        // Default to true to be safe and prevent duplicate applications on error
+        return true; 
     }
 }
