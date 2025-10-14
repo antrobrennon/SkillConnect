@@ -5,8 +5,11 @@ import type { UserProfile, OutsideCertificate, Job, Certificate, Application } f
 export async function createUserProfile(uid: string, data: Omit<UserProfile, 'uid'>) {
   try {
     const profileData: any = {
-      ...data,
       uid,
+      name: data.name,
+      email: data.email,
+      is_learner: data.is_learner,
+      photoURL: data.photoURL ?? null,
     };
 
     if (data.is_learner) {
@@ -90,6 +93,16 @@ export async function addJob(jobData: Omit<Job, 'id' | 'createdAt'>): Promise<st
     } catch (error) {
         console.error("Error adding job:", error);
         throw new Error("Failed to post job.");
+    }
+}
+
+export async function updateJob(jobId: string, jobData: Partial<Omit<Job, 'id' | 'createdAt'>>) {
+    try {
+        const jobRef = doc(db, 'jobs', jobId);
+        await updateDoc(jobRef, jobData);
+    } catch (error) {
+        console.error("Error updating job:", error);
+        throw new Error("Failed to update job.");
     }
 }
 

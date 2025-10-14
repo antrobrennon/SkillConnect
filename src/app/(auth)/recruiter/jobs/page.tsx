@@ -25,7 +25,8 @@ export default function RecruiterJobsPage() {
                 setLoading(true);
                 // In a real app, you'd filter by recruiterId
                 const allJobs = await getJobs();
-                setJobs(allJobs);
+                const recruiterJobs = allJobs.filter(job => job.recruiterId === user.uid);
+                setJobs(recruiterJobs);
                 setLoading(false);
             }
         };
@@ -97,9 +98,15 @@ export default function RecruiterJobsPage() {
                                                 </Button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end">
-                                                <DropdownMenuItem>View Posting</DropdownMenuItem>
-                                                <DropdownMenuItem>View Applicants</DropdownMenuItem>
-                                                <DropdownMenuItem>Edit</DropdownMenuItem>
+                                                <DropdownMenuItem asChild>
+                                                  <Link href={`/learner/jobs/${job.id}`}>View Posting</Link>
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem asChild>
+                                                  <Link href="/recruiter/candidates">View Applicants</Link>
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem asChild>
+                                                  <Link href={`/recruiter/jobs/${job.id}/edit`}>Edit</Link>
+                                                </DropdownMenuItem>
                                                 <DropdownMenuItem className="text-destructive">Archive</DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
